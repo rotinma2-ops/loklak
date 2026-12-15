@@ -1,0 +1,1053 @@
+<selection-tag><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#1e2030">
+    <title>Under / Over 7 — KHR Dice Game</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        /* Core Palette & Metallic Gold Styling */
+        :root {
+            --bg-slate: #1e2030;
+            --bg-slate-deep: #151622;
+            --gold-light: #f4df9e;
+            --gold-mid: #cfa44e;
+            --gold-dark: #8a6424;
+            --gold-border: #b89146;
+            /* Fluid dice ring sizing that adapts to both narrow widths and short heights */
+            --ring-size: clamp(112px, min(37vw, 23dvh), 156px);
+            --die-size: calc(var(--ring-size) * 0.72);
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+
+        html, body {
+            font-family: 'Inter', sans-serif;
+            background-color: #13141f;
+            color: #ffffff;
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            min-height: 100dvh;
+            overflow-x: hidden;
+        }
+
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Mobile-First Full-Screen App Shell (< 520px) */
+        .game-shell {
+            background: radial-gradient(circle at 50% 25%, #27293d 0%, #1e2030 62%, #161724 100%);
+            position: relative;
+            overflow: hidden;
+            width: 100%;
+            height: 100dvh;
+            max-height: 100dvh;
+            padding-top: max(12px, env(safe-area-inset-top));
+            padding-bottom: max(14px, env(safe-area-inset-bottom));
+            padding-left: max(14px, env(safe-area-inset-left));
+            padding-right: max(14px, env(safe-area-inset-right));
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: clamp(6px, 1.4dvh, 14px);
+        }
+
+        /* Desktop (> 520px): Centered sleek phone-sized card frame */
+        @media (min-width: 521px) {
+            body {
+                padding: 16px;
+            }
+            .game-shell {
+                width: 100%;
+                max-width: 420px;
+                height: auto;
+                min-height: 660px;
+                max-height: 94dvh;
+                border-radius: 28px;
+                border: 1px solid #2f3147;
+                padding: 20px;
+                box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+            }
+        }
+
+        /* Faint floating background dice watermarks */
+        .watermark-dice {
+            position: absolute;
+            opacity: 0.045;
+            pointer-events: none;
+            filter: blur(0.6px);
+        }
+
+        /* Metallic Gold Frame & Glossy Square Buttons */
+        .gold-bevel-frame {
+            background: linear-gradient(145deg, #e5c273 0%, #a97f34 50%, #6e4e18 100%);
+            padding: 2.5px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+            transition: transform 0.1s ease;
+        }
+        .gold-bevel-frame:active {
+            transform: scale(0.94);
+        }
+
+        .glossy-gold-square {
+            background: linear-gradient(180deg, #e6be67 0%, #c49539 52%, #9d7121 100%);
+            box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.65), inset 0 -2px 3px rgba(70, 45, 5, 0.55);
+            transition: filter 0.12s ease;
+        }
+        .glossy-gold-square:hover { filter: brightness(1.07); }
+
+        .glossy-blue-square {
+            background: linear-gradient(180deg, #5c8df6 0%, #3b68d6 48%, #2548a8 100%);
+            box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.55), inset 0 -3px 4px rgba(14, 28, 77, 0.65);
+            transition: filter 0.12s ease;
+        }
+        .glossy-blue-square:hover { filter: brightness(1.08); }
+
+        .glossy-green-square {
+            background: radial-gradient(circle at 50% 42%, #8ce052 0%, #5cb828 58%, #3c8a14 100%);
+            box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, 0.65), inset 0 -3px 5px rgba(22, 58, 6, 0.65);
+            transition: filter 0.12s ease, box-shadow 0.2s ease;
+        }
+        .glossy-green-square:hover { filter: brightness(1.06); }
+
+        /* Pulse hint when user clicks Play without picking odds */
+        @keyframes pulseSelect {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(229, 194, 115, 0.65); }
+            50% { box-shadow: 0 0 0 6px rgba(229, 194, 115, 0); }
+        }
+        .prompt-pulse {
+            animation: pulseSelect 0.65s ease 2;
+            border-color: #e5c273 !important;
+        }
+
+        /* Circular Metallic Gold Dice Rings with Fluid Mobile Sizing */
+        .dice-ring-outer {
+            background: linear-gradient(135deg, #f3dc99 0%, #c89d49 35%, #7c581c 70%, #e4c173 100%);
+            padding: clamp(5px, 1.4vw, 6px);
+            border-radius: 9999px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.55), inset 0 2px 3px rgba(255, 255, 255, 0.5);
+            flex-shrink: 0;
+        }
+        .dice-ring-inner {
+            width: var(--ring-size);
+            height: var(--ring-size);
+            background: radial-gradient(circle at 50% 40%, #191a26 0%, #0b0c12 85%);
+            border-radius: 9999px;
+            box-shadow: inset 0 6px 14px rgba(0, 0, 0, 0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+        .die-svg-holder {
+            width: var(--die-size);
+            height: var(--die-size);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Dice Roll Shake & Spin Animation */
+        @keyframes diceTumble {
+            0%   { transform: rotate(0deg) scale(1) translateY(0); }
+            20%  { transform: rotate(-18deg) scale(0.92) translateY(-6px); }
+            40%  { transform: rotate(16deg) scale(1.05) translateY(4px); }
+            60%  { transform: rotate(-14deg) scale(0.95) translateY(-4px); }
+            80%  { transform: rotate(10deg) scale(1.03) translateY(2px); }
+            100% { transform: rotate(0deg) scale(1) translateY(0); }
+        }
+        .rolling-die {
+            animation: diceTumble 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* Odds Selection Cards */
+        .odds-card {
+            background: linear-gradient(180deg, #27283a 0%, #202130 100%);
+            border: 1.5px solid #3c3e54;
+            transition: transform 0.1s ease, border-color 0.16s ease, background 0.16s ease;
+        }
+        .odds-card:hover {
+            border-color: #7d673b;
+            background: linear-gradient(180deg, #2c2e42 0%, #232536 100%);
+        }
+        .odds-card:active {
+            transform: scale(0.96);
+        }
+        .odds-card.selected {
+            background: linear-gradient(180deg, #35302a 0%, #252433 100%);
+            border: 1.5px solid #e5c273;
+            box-shadow: 0 0 16px rgba(229, 194, 115, 0.25), inset 0 0 10px rgba(229, 194, 115, 0.12);
+        }
+
+        /* Gold Radio Circle */
+        .gold-radio {
+            width: 18px;
+            height: 18px;
+            border-radius: 9999px;
+            border: 2.5px solid #c89d49;
+            background: #14151f;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8);
+            transition: all 0.15s ease;
+            flex-shrink: 0;
+        }
+        .odds-card.selected .gold-radio {
+            border-color: #f3dc99;
+            box-shadow: 0 0 8px rgba(243, 220, 153, 0.6);
+        }
+        .gold-radio-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 9999px;
+            background: radial-gradient(circle, #fff3c4 0%, #d8a94c 100%);
+            transform: scale(0);
+            transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .odds-card.selected .gold-radio-dot {
+            transform: scale(1);
+        }
+
+        /* Quick Bet Metallic Buttons (MIN, X2, X/2, MAX) */
+        .quick-bet-btn {
+            background: linear-gradient(180deg, #96876a 0%, #6f624b 50%, #574c39 100%);
+            border: 1px solid #b5a37e;
+            color: #161512;
+            text-shadow: 0 1px 0 rgba(255, 255, 255, 0.28);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 5px rgba(0, 0, 0, 0.35);
+            transition: transform 0.1s ease, filter 0.12s ease;
+        }
+        .quick-bet-btn.active-highlight {
+            background: linear-gradient(180deg, #e5c67b 0%, #c19a49 52%, #9a762e 100%);
+            border-color: #f6e2a6;
+            color: #1a150b;
+        }
+        .quick-bet-btn:hover {
+            filter: brightness(1.08);
+        }
+        .quick-bet-btn:active {
+            transform: scale(0.94);
+        }
+
+        /* Stake Pill Box matching '1000 KHR' */
+        .stake-pill {
+            background: linear-gradient(180deg, #161722 0%, #1e1f2e 100%);
+            border: 2px solid #b89146;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45), inset 0 1px 3px rgba(0, 0, 0, 0.7);
+        }
+
+        /* Allow text input editing inside stake field despite global user-select: none */
+        #stake-input {
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        /* Toast Banner Animation */
+        @keyframes toastPop {
+            0% { opacity: 0; transform: translate(-50%, -12px) scale(0.96); }
+            15% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+            85% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -10px) scale(0.96); }
+        }
+        .toast-banner {
+            animation: toastPop 2.4s ease forwards;
+        }
+
+        /* Remove number input spinners */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Toast Notification Container (No alert() used) -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none w-[92%] max-w-[380px] flex flex-col items-center"></div>
+
+    <!-- Mobile Full-Screen / Desktop Centered Game Shell -->
+    <main class="game-shell">
+
+        <!-- Subtle Background Watermark Dice SVGs -->
+        <svg class="watermark-dice w-14 h-14 top-2 left-16 -rotate-12" viewBox="0 0 64 64" fill="#ffffff">
+            <rect x="8" y="8" width="48" height="48" rx="10" fill="none" stroke="currentColor" stroke-width="4"/>
+            <circle cx="22" cy="22" r="4"/><circle cx="42" cy="22" r="4"/><circle cx="32" cy="32" r="4"/><circle cx="22" cy="42" r="4"/><circle cx="42" cy="42" r="4"/>
+        </svg>
+        <svg class="watermark-dice w-16 h-16 top-44 -right-3 rotate-12" viewBox="0 0 64 64" fill="#ffffff">
+            <rect x="8" y="8" width="48" height="48" rx="10" fill="none" stroke="currentColor" stroke-width="4"/>
+            <circle cx="22" cy="22" r="4"/><circle cx="42" cy="42" r="4"/>
+        </svg>
+        <svg class="watermark-dice w-12 h-12 bottom-36 left-2 rotate-45" viewBox="0 0 64 64" fill="#ffffff">
+            <rect x="8" y="8" width="48" height="48" rx="10" fill="none" stroke="currentColor" stroke-width="4"/>
+            <circle cx="32" cy="32" r="5"/>
+        </svg>
+
+        <!-- TOP BAR: Gold '?' Help Button + Status Banner + Sound Mute Button -->
+        <header class="flex items-center gap-2 sm:gap-2.5 z-10 shrink-0">
+            <!-- Glossy Gold-Framed '?' Help Button -->
+            <button id="btn-help" type="button" aria-label="Rules and Probability" title="Rules & Probability" class="gold-bevel-frame rounded-xl shrink-0 cursor-pointer">
+                <div class="glossy-gold-square w-10 h-10 rounded-[9px] flex items-center justify-center">
+                    <span class="text-white font-black text-xl drop-shadow">?</span>
+                </div>
+            </button>
+
+            <!-- Dark Rounded Status Banner ('Select your odds' -> dynamic roll outcome) -->
+            <div id="status-banner" class="flex-1 h-11 rounded-xl bg-[#222436]/90 border border-[#3a3d56] px-2.5 flex items-center justify-center text-center shadow-inner transition-colors duration-200 min-w-0">
+                <span id="status-text" class="text-xs sm:text-sm font-bold tracking-wide text-slate-100 truncate">
+                    Select your odds
+                </span>
+            </div>
+
+            <!-- Sound Mute Toggle -->
+            <button id="btn-sound" type="button" aria-label="Toggle Sound" title="Toggle Sound" class="w-10 h-11 rounded-xl bg-[#222436]/90 hover:bg-[#2a2c42] active:scale-95 border border-[#3a3d56] flex items-center justify-center text-slate-300 shrink-0 transition cursor-pointer">
+                <svg id="icon-sound-on" class="w-4 h-4 text-[#e5c273]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                </svg>
+                <svg id="icon-sound-off" class="w-4 h-4 text-slate-500 hidden" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
+                </svg>
+            </button>
+        </header>
+
+        <!-- CENTER DICE DISPLAY: Two Large Circular Metallic Gold Frames with Fluid 3D Dice -->
+        <section class="flex-1 flex items-center justify-center gap-3 sm:gap-5 z-10 min-h-0" aria-label="Dice Display">
+            <!-- Left Circular Gold Frame -->
+            <div class="dice-ring-outer">
+                <div class="dice-ring-inner">
+                    <div id="die-1-container" class="die-svg-holder">
+                        <!-- Initial SVG injected immediately on load -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Circular Gold Frame -->
+            <div class="dice-ring-outer">
+                <div class="dice-ring-inner">
+                    <div id="die-2-container" class="die-svg-holder">
+                        <!-- Initial SVG injected immediately on load -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- BOTTOM CONTROLS GROUP (Always visible above bottom safe-area inset) -->
+        <div class="flex flex-col gap-2.5 sm:gap-3.5 z-10 shrink-0">
+
+            <!-- ODDS SELECTION ROW: 3 Side-by-Side Dark Cards ('Over 7', 'Equal 7', 'Under 7') -->
+            <section id="odds-row" class="grid grid-cols-3 gap-2 sm:gap-2.5" aria-label="Select Odds">
+                <!-- Card 1: Over 7 -->
+                <button type="button" data-odd="over" class="odds-card rounded-xl py-2 sm:py-2.5 px-1.5 flex flex-col items-center justify-center gap-1.5 sm:gap-2 cursor-pointer">
+                    <span class="text-xs sm:text-[13px] font-bold italic text-slate-100 tracking-wide">Over 7</span>
+                    <div class="flex items-center gap-1.5">
+                        <span class="gold-radio"><span class="gold-radio-dot"></span></span>
+                        <span class="text-sm sm:text-base font-extrabold text-white">x 2.3</span>
+                    </div>
+                </button>
+
+                <!-- Card 2: Equal 7 -->
+                <button type="button" data-odd="equal" class="odds-card rounded-xl py-2 sm:py-2.5 px-1.5 flex flex-col items-center justify-center gap-1.5 sm:gap-2 cursor-pointer">
+                    <span class="text-xs sm:text-[13px] font-bold italic text-slate-100 tracking-wide">Equal 7</span>
+                    <div class="flex items-center gap-1.5">
+                        <span class="gold-radio"><span class="gold-radio-dot"></span></span>
+                        <span class="text-sm sm:text-base font-extrabold text-white">x 5.8</span>
+                    </div>
+                </button>
+
+                <!-- Card 3: Under 7 -->
+                <button type="button" data-odd="under" class="odds-card rounded-xl py-2 sm:py-2.5 px-1.5 flex flex-col items-center justify-center gap-1.5 sm:gap-2 cursor-pointer">
+                    <span class="text-xs sm:text-[13px] font-bold italic text-slate-100 tracking-wide">Under 7</span>
+                    <div class="flex items-center gap-1.5">
+                        <span class="gold-radio"><span class="gold-radio-dot"></span></span>
+                        <span class="text-sm sm:text-base font-extrabold text-white">x 2.3</span>
+                    </div>
+                </button>
+            </section>
+
+            <!-- BET QUICK-ADJUST ROW: 4 Metallic Gold Gradient Buttons ('MIN', 'X2', 'X/2', 'MAX') -->
+            <section class="grid grid-cols-4 gap-2" aria-label="Bet Quick Adjust">
+                <button type="button" data-adjust="min" class="quick-bet-btn h-9 rounded-lg font-extrabold text-xs sm:text-sm tracking-wider cursor-pointer">
+                    MIN
+                </button>
+                <button type="button" data-adjust="x2" class="quick-bet-btn active-highlight h-9 rounded-lg font-extrabold text-xs sm:text-sm tracking-wider cursor-pointer">
+                    X2
+                </button>
+                <button type="button" data-adjust="half" class="quick-bet-btn h-9 rounded-lg font-extrabold text-xs sm:text-sm tracking-wider cursor-pointer">
+                    X/2
+                </button>
+                <button type="button" data-adjust="max" class="quick-bet-btn active-highlight h-9 rounded-lg font-extrabold text-xs sm:text-sm tracking-wider cursor-pointer">
+                    MAX
+                </button>
+            </section>
+
+            <!-- BET DISPLAY & KHR BALANCE ROW -->
+            <section class="flex items-center justify-between gap-2">
+                <!-- Gold-Bordered Dark Pill Box showing current stake ('1000 KHR') -->
+                <label for="stake-input" class="stake-pill rounded-xl h-10 px-2.5 sm:px-3 flex items-center justify-center flex-1 max-w-[165px] cursor-text">
+                    <input id="stake-input" type="number" inputmode="numeric" pattern="[0-9]*" value="1000" min="100" step="100" aria-label="Stake amount in KHR"
+                        class="w-full bg-transparent text-right text-sm sm:text-base font-extrabold text-white focus:outline-none pr-1 min-w-0">
+                    <span class="text-xs sm:text-sm font-extrabold text-slate-200 shrink-0">KHR</span>
+                </label>
+
+                <!-- Play-Money KHR Balance Indicator + Quick Reset -->
+                <div class="flex items-center gap-1.5 bg-[#161724]/90 border border-[#32354d] rounded-xl h-10 px-2.5 sm:px-3 flex-1 justify-between min-w-0">
+                    <div class="flex flex-col leading-tight min-w-0">
+                        <span class="text-[9px] sm:text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Balance</span>
+                        <span id="balance-display" class="text-xs sm:text-sm font-extrabold text-[#f4df9e] truncate">50,000 KHR</span>
+                    </div>
+                    <button id="btn-reset-balance" type="button" title="Reset Balance to 50,000 KHR" class="px-2 py-1 rounded-md bg-[#282a3f] hover:bg-[#343752] active:scale-95 text-[10px] font-bold text-slate-200 border border-[#434666] transition shrink-0 cursor-pointer">
+                        Reset
+                    </button>
+                </div>
+            </section>
+
+            <!-- BOTTOM ACTION ROW: 3 Large Square Glossy Buttons with Gold/Dark Borders -->
+            <section class="flex items-center justify-center gap-3.5 sm:gap-4 pt-0.5" aria-label="Game Actions">
+                <!-- Left Button: Blue Glossy with White Stacked-Coins Icon (History & Stats) -->
+                <button id="btn-history" type="button" aria-label="Roll History and Stats" title="Roll History & Stats" class="gold-bevel-frame rounded-2xl cursor-pointer">
+                    <div class="glossy-blue-square w-[64px] h-[64px] sm:w-[74px] sm:h-[74px] rounded-[13px] flex items-center justify-center">
+                        <svg class="w-8 h-8 sm:w-9 sm:h-9 text-white drop-shadow" viewBox="0 0 24 24" fill="currentColor">
+                            <ellipse cx="9.5" cy="6.5" rx="5.5" ry="2.2"/>
+                            <path d="M4 8.5v2.2c0 1.2 2.46 2.2 5.5 2.2s5.5-1 5.5-2.2V8.5c-1.18.88-3.2 1.4-5.5 1.4S5.18 9.38 4 8.5z"/>
+                            <path d="M4 12.7v2.2c0 1.2 2.46 2.2 5.5 2.2.58 0 1.14-.04 1.67-.11-.11-.38-.17-.78-.17-1.19 0-.4.06-.78.17-1.14-.53.07-1.09.11-1.67.11-2.3 0-4.32-.52-5.5-1.37z"/>
+                            <path d="M4 16.9v2.1c0 1.2 2.46 2.2 5.5 2.2 1.15 0 2.22-.15 3.1-.41-.58-.53-.98-1.22-1.1-2-.62.13-1.3.21-2 .21-2.3 0-4.32-.52-5.5-1.4z"/>
+                            <ellipse cx="16.5" cy="12.5" rx="4.5" ry="1.8"/>
+                            <path d="M12 14.3v1.9c0 1 2.01 1.8 4.5 1.8s4.5-.8 4.5-1.8v-1.9c-.96.72-2.62 1.15-4.5 1.15s-3.54-.43-4.5-1.15z"/>
+                            <path d="M12 17.8v1.9c0 1 2.01 1.8 4.5 1.8s4.5-.8 4.5-1.8v-1.9c-.96.72-2.62 1.15-4.5 1.15s-3.54-.43-4.5-1.15z"/>
+                        </svg>
+                    </div>
+                </button>
+
+                <!-- Center Button: Larger Green Glossy with White Play Triangle Icon (Roll Dice) -->
+                <button id="btn-roll" type="button" aria-label="Roll Dice" title="Roll Dice" class="gold-bevel-frame rounded-2xl cursor-pointer">
+                    <div class="glossy-green-square w-[80px] h-[76px] sm:w-[92px] sm:h-[86px] rounded-[13px] flex items-center justify-center">
+                        <svg class="w-10 h-10 sm:w-11 sm:h-11 text-white drop-shadow-md translate-x-0.5" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M6.5 4.2c0-.85.92-1.38 1.66-.95l11.2 6.8c.71.43.71 1.47 0 1.9l-11.2 6.8c-.74.43-1.66-.1-1.66-.95V4.2z"/>
+                        </svg>
+                    </div>
+                </button>
+
+                <!-- Right Button: Blue Glossy with White Circular Refresh/Repeat Icon (Re-bet & Roll) -->
+                <button id="btn-repeat" type="button" aria-label="Re-bet and Roll" title="Re-bet Last Stake & Roll" class="gold-bevel-frame rounded-2xl cursor-pointer">
+                    <div class="glossy-blue-square w-[64px] h-[64px] sm:w-[74px] sm:h-[74px] rounded-[13px] flex items-center justify-center">
+                        <svg class="w-8 h-8 sm:w-9 sm:h-9 text-white drop-shadow" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
+                        </svg>
+                    </div>
+                </button>
+            </section>
+        </div>
+    </main>
+
+    <!-- MODAL 1: Rules & Probability ('?' Help Button) -->
+    <div id="modal-help" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+        <div class="bg-[#1f2132] border-2 border-[#b89146] rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-[#343752] pb-3 mb-3.5">
+                <h2 class="text-base sm:text-lg font-extrabold text-[#f4df9e] tracking-wide">RULES &amp; PROBABILITY</h2>
+                <button id="close-help" type="button" class="w-8 h-8 rounded-lg bg-[#151622] hover:bg-[#2a2d45] active:scale-95 text-slate-300 font-bold cursor-pointer">✕</button>
+            </div>
+            <div class="space-y-3 text-xs sm:text-sm text-slate-200 leading-relaxed">
+                <p>Roll two standard 6-sided dice (sum from <strong class="text-white">2 to 12</strong>) and predict how the total compares to <strong class="text-[#f4df9e]">7</strong>:</p>
+                <div class="bg-[#151622] border border-[#31344d] rounded-xl p-3 space-y-2">
+                    <div class="flex justify-between items-center">
+                        <span><strong class="text-white">Over 7</strong> (Sums 8–12)</span>
+                        <span class="text-[#f4df9e] font-extrabold">x 2.3 <span class="text-slate-400 font-normal">(15/36 • 41.67%)</span></span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span><strong class="text-white">Equal 7</strong> (Sum 7)</span>
+                        <span class="text-[#f4df9e] font-extrabold">x 5.8 <span class="text-slate-400 font-normal">(6/36 • 16.67%)</span></span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span><strong class="text-white">Under 7</strong> (Sums 2–6)</span>
+                        <span class="text-[#f4df9e] font-extrabold">x 2.3 <span class="text-slate-400 font-normal">(15/36 • 41.67%)</span></span>
+                    </div>
+                </div>
+                <p class="text-[11px] text-slate-400">
+                    Each roll uses an independent cryptographic random number generator. Virtual KHR play credits are for entertainment only.
+                </p>
+            </div>
+            <button id="ack-help" type="button" class="mt-4 w-full py-2.5 rounded-xl glossy-gold-square active:scale-95 text-slate-950 font-black text-sm tracking-wide cursor-pointer">
+                GOT IT
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL 2: Roll History & Stats (Coins Button) -->
+    <div id="modal-history" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+        <div class="bg-[#1f2132] border-2 border-[#b89146] rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-[#343752] pb-3 mb-3.5">
+                <h2 class="text-base sm:text-lg font-extrabold text-[#f4df9e] tracking-wide">ROLL HISTORY &amp; STATS</h2>
+                <button id="close-history" type="button" class="w-8 h-8 rounded-lg bg-[#151622] hover:bg-[#2a2d45] active:scale-95 text-slate-300 font-bold cursor-pointer">✕</button>
+            </div>
+
+            <!-- Summary Stats -->
+            <div class="grid grid-cols-3 gap-2 mb-3.5">
+                <div class="bg-[#151622] border border-[#31344d] rounded-xl p-2 text-center">
+                    <div class="text-[10px] text-slate-400 uppercase font-bold">Rolls</div>
+                    <div id="stat-total-rolls" class="text-sm font-black text-white mt-0.5">0</div>
+                </div>
+                <div class="bg-[#151622] border border-[#31344d] rounded-xl p-2 text-center">
+                    <div class="text-[10px] text-slate-400 uppercase font-bold">Wins</div>
+                    <div id="stat-total-wins" class="text-sm font-black text-emerald-400 mt-0.5">0</div>
+                </div>
+                <div class="bg-[#151622] border border-[#31344d] rounded-xl p-2 text-center">
+                    <div class="text-[10px] text-slate-400 uppercase font-bold">Net Profit</div>
+                    <div id="stat-net-profit" class="text-sm font-black text-[#f4df9e] mt-0.5">0 KHR</div>
+                </div>
+            </div>
+
+            <!-- Roll List -->
+            <div id="history-list" class="space-y-1.5 max-h-56 overflow-y-auto pr-1 text-xs">
+                <div class="text-center text-slate-400 py-6">No rolls yet. Pick your odds and press Play!</div>
+            </div>
+
+            <button id="ack-history" type="button" class="mt-4 w-full py-2.5 rounded-xl bg-[#2c2f47] hover:bg-[#383c59] active:scale-95 border border-[#45496b] text-white font-bold text-sm cursor-pointer">
+                CLOSE
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * UNDER / OVER 7 — MOBILE-FIRST INTERACTIVE TWO-DICE GAME ENGINE (KHR)
+         * ============================================================================
+         */
+
+        // --- 1. SYNTHESIZED WEB AUDIO API SOUND EFFECTS (iOS & Android Touch Unlock) ---
+        class DiceSoundFX {
+            constructor() {
+                this.enabled = true;
+                this.ctx = null;
+            }
+
+            ensureContext() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
+            }
+
+            toggle() {
+                this.enabled = !this.enabled;
+                if (this.enabled) {
+                    this.ensureContext();
+                    this.playClick(640);
+                }
+                return this.enabled;
+            }
+
+            playClick(freq = 520) {
+                if (!this.enabled) return;
+                this.ensureContext();
+                if (!this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(0.09, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.06);
+                } catch (e) {}
+            }
+
+            playDiceRattle() {
+                if (!this.enabled) return;
+                this.ensureContext();
+                if (!this.ctx) return;
+                const offsets = [0, 0.07, 0.14, 0.22, 0.31, 0.41];
+                offsets.forEach((delay, idx) => {
+                    try {
+                        const now = this.ctx.currentTime + delay;
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'triangle';
+                        const baseFreq = 260 + (idx % 3) * 115 + Math.random() * 60;
+                        osc.frequency.setValueAtTime(baseFreq, now);
+                        osc.frequency.exponentialRampToValueAtTime(110, now + 0.045);
+                        gain.gain.setValueAtTime(0.14, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.045);
+                    } catch (e) {}
+                });
+            }
+
+            playWinChime() {
+                if (!this.enabled) return;
+                this.ensureContext();
+                if (!this.ctx) return;
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, i) => {
+                    try {
+                        const now = this.ctx.currentTime + i * 0.075;
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq, now);
+                        gain.gain.setValueAtTime(0.15, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.28);
+                    } catch (e) {}
+                });
+            }
+
+            playLoseThud() {
+                if (!this.enabled) return;
+                this.ensureContext();
+                if (!this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.exponentialRampToValueAtTime(125, now + 0.2);
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.2);
+                } catch (e) {}
+            }
+        }
+
+        const sfx = new DiceSoundFX();
+
+        // Unlock Web Audio cleanly on the first mobile touch interaction
+        const unlockMobileAudio = () => {
+            sfx.ensureContext();
+            document.removeEventListener('touchstart', unlockMobileAudio);
+            document.removeEventListener('pointerdown', unlockMobileAudio);
+        };
+        document.addEventListener('touchstart', unlockMobileAudio, { passive: true });
+        document.addEventListener('pointerdown', unlockMobileAudio, { passive: true });
+
+        // --- 2. GAME STATE ---
+        const ODDS_CONFIG = {
+            over:  { label: 'Over 7',  multiplier: 2.3 },
+            equal: { label: 'Equal 7', multiplier: 5.8 },
+            under: { label: 'Under 7', multiplier: 2.3 }
+        };
+
+        const MIN_STAKE = 100;
+        const INITIAL_BALANCE = 50000;
+
+        const state = {
+            balance: INITIAL_BALANCE,
+            stake: 1000,
+            selectedOdd: null,     // 'over' | 'equal' | 'under' | null
+            lastBet: null,         // { odd: 'over', stake: 1000 }
+            isRolling: false,
+            die1: 5,               // Visible initial faces (5 and 2) so gold rings are never blank
+            die2: 2,
+            history: [],           // { d1, d2, sum, oddLabel, stake, payout, won }
+            totalRolls: 0,
+            totalWins: 0,
+            netProfit: 0
+        };
+
+        // --- 3. DOM REFERENCES ---
+        const statusBanner = document.getElementById('status-banner');
+        const statusText = document.getElementById('status-text');
+        const die1Container = document.getElementById('die-1-container');
+        const die2Container = document.getElementById('die-2-container');
+        const oddsRow = document.getElementById('odds-row');
+        const oddsCards = document.querySelectorAll('.odds-card');
+        const stakeInput = document.getElementById('stake-input');
+        const balanceDisplay = document.getElementById('balance-display');
+
+        // --- 4. 3D-STYLED ROUNDED WHITE DIE SVG GENERATOR ---
+        function render3DDieSVG(value, side = 'left') {
+            const pipLayouts = {
+                1: [[50, 50]],
+                2: [[31, 31], [69, 69]],
+                3: [[29, 29], [50, 50], [71, 71]],
+                4: [[31, 31], [69, 31], [31, 69], [69, 69]],
+                5: [[31, 31], [69, 31], [50, 50], [31, 69], [69, 69]],
+                6: [[31, 26], [69, 26], [31, 50], [69, 50], [31, 74], [69, 74]]
+            };
+
+            const pips = pipLayouts[value] || pipLayouts[1];
+            const tilt = side === 'left' ? -7 : 7;
+
+            const pipsSVG = pips.map(([cx, cy]) => `
+                <circle cx="${cx}" cy="${cy}" r="7.2" fill="#14151d"/>
+                <circle cx="${cx - 1.5}" cy="${cy - 1.5}" r="2" fill="#3a3d4d" opacity="0.55"/>
+            `).join('');
+
+            return `
+                <svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-[0_10px_14px_rgba(0,0,0,0.75)]" style="transform: rotate(${tilt}deg);">
+                    <defs>
+                        <linearGradient id="dieBody_${side}_${value}" x1="15%" y1="10%" x2="85%" y2="90%">
+                            <stop offset="0%" stop-color="#ffffff"/>
+                            <stop offset="55%" stop-color="#e5e7eb"/>
+                            <stop offset="100%" stop-color="#9ca3af"/>
+                        </linearGradient>
+                        <linearGradient id="dieFace_${side}_${value}" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#ffffff"/>
+                            <stop offset="100%" stop-color="#d4d7df"/>
+                        </linearGradient>
+                    </defs>
+                    <rect x="8" y="8" width="84" height="84" rx="22" fill="url(#dieBody_${side}_${value})" stroke="#b8bcc8" stroke-width="1.5"/>
+                    <rect x="13" y="12" width="74" height="72" rx="18" fill="url(#dieFace_${side}_${value})"/>
+                    <path d="M 28 14 L 72 14 Q 84 14 84 26" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.85"/>
+                    ${pipsSVG}
+                </svg>
+            `;
+        }
+
+        function updateDiceDisplay(d1, d2) {
+            if (die1Container) die1Container.innerHTML = render3DDieSVG(d1, 'left');
+            if (die2Container) die2Container.innerHTML = render3DDieSVG(d2, 'right');
+        }
+
+        // --- 5. FORMATTING & UI HELPERS ---
+        function formatKHR(amount) {
+            return Math.round(amount).toLocaleString('en-US') + ' KHR';
+        }
+
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const styles = {
+                info: 'bg-[#25283d] border-[#b89146] text-white',
+                win: 'bg-emerald-600 border-emerald-300 text-white',
+                warn: 'bg-amber-600 border-amber-300 text-white'
+            };
+            el.className = `toast-banner px-4 py-2 rounded-xl border text-xs sm:text-sm font-extrabold shadow-xl mb-1.5 text-center ${styles[type] || styles.info}`;
+            el.textContent = msg;
+            container.appendChild(el);
+            setTimeout(() => {
+                if (el.parentNode) el.parentNode.removeChild(el);
+            }, 2450);
+        }
+
+        function updateBalanceUI() {
+            balanceDisplay.textContent = formatKHR(state.balance);
+        }
+
+        function setStake(newStake) {
+            const maxAllowed = Math.max(MIN_STAKE, state.balance);
+            const clamped = Math.max(MIN_STAKE, Math.min(maxAllowed, Math.round(newStake / 100) * 100));
+            state.stake = clamped;
+            stakeInput.value = clamped;
+        }
+
+        function setStatusBanner(text, variant = 'neutral') {
+            statusText.textContent = text;
+            statusBanner.classList.remove(
+                'border-[#3a3d56]', 'bg-[#222436]/90',
+                'border-emerald-400', 'bg-emerald-950/80',
+                'border-rose-400/70', 'bg-rose-950/70',
+                'border-[#e5c273]', 'bg-[#332d22]/90'
+            );
+
+            if (variant === 'win') {
+                statusBanner.classList.add('border-emerald-400', 'bg-emerald-950/80');
+                statusText.className = 'text-xs sm:text-sm font-extrabold tracking-wide text-emerald-300 truncate';
+            } else if (variant === 'lose') {
+                statusBanner.classList.add('border-rose-400/70', 'bg-rose-950/70');
+                statusText.className = 'text-xs sm:text-sm font-bold tracking-wide text-rose-200 truncate';
+            } else if (variant === 'rolling') {
+                statusBanner.classList.add('border-[#e5c273]', 'bg-[#332d22]/90');
+                statusText.className = 'text-xs sm:text-sm font-extrabold tracking-wide text-[#f4df9e] truncate';
+            } else {
+                statusBanner.classList.add('border-[#3a3d56]', 'bg-[#222436]/90');
+                statusText.className = 'text-xs sm:text-sm font-bold tracking-wide text-slate-100 truncate';
+            }
+        }
+
+        function selectOddOption(oddKey) {
+            state.selectedOdd = oddKey;
+            oddsCards.forEach(card => {
+                const isMatch = card.getAttribute('data-odd') === oddKey;
+                card.classList.toggle('selected', isMatch);
+            });
+            const cfg = ODDS_CONFIG[oddKey];
+            setStatusBanner(`${cfg.label} (x${cfg.multiplier}) selected — Press Play`, 'neutral');
+            sfx.playClick(580);
+        }
+
+        // --- 6. CORE DICE ROLL & PAYOUT ENGINE ---
+        function executeRoll(isRepeat = false) {
+            if (state.isRolling) return;
+
+            if (isRepeat) {
+                if (!state.lastBet) {
+                    showToast('No previous bet to repeat yet!', 'warn');
+                    oddsRow.classList.remove('prompt-pulse');
+                    void oddsRow.offsetWidth;
+                    oddsRow.classList.add('prompt-pulse');
+                    return;
+                }
+                selectOddOption(state.lastBet.odd);
+                setStake(state.lastBet.stake);
+            }
+
+            if (!state.selectedOdd) {
+                setStatusBanner('Select your odds', 'neutral');
+                showToast('Please select Over 7, Equal 7, or Under 7 first!', 'warn');
+                oddsRow.classList.remove('prompt-pulse');
+                void oddsRow.offsetWidth;
+                oddsRow.classList.add('prompt-pulse');
+                sfx.playClick(300);
+                return;
+            }
+
+            const currentStake = Math.round(parseFloat(stakeInput.value) || 0);
+            if (currentStake < MIN_STAKE) {
+                showToast(`Minimum bet is ${MIN_STAKE} KHR`, 'warn');
+                setStake(MIN_STAKE);
+                return;
+            }
+            if (currentStake > state.balance) {
+                showToast('Insufficient KHR balance! Tap Reset to top up.', 'warn');
+                return;
+            }
+
+            state.isRolling = true;
+            state.stake = currentStake;
+            state.balance -= currentStake;
+            state.lastBet = { odd: state.selectedOdd, stake: currentStake };
+            updateBalanceUI();
+
+            setStatusBanner('Rolling dice...', 'rolling');
+            sfx.playDiceRattle();
+
+            die1Container.classList.remove('rolling-die');
+            die2Container.classList.remove('rolling-die');
+            void die1Container.offsetWidth;
+            die1Container.classList.add('rolling-die');
+            die2Container.classList.add('rolling-die');
+
+            let ticks = 0;
+            const scrambleInterval = setInterval(() => {
+                ticks++;
+                const temp1 = Math.floor(Math.random() * 6) + 1;
+                const temp2 = Math.floor(Math.random() * 6) + 1;
+                updateDiceDisplay(temp1, temp2);
+                if (ticks >= 7) {
+                    clearInterval(scrambleInterval);
+                }
+            }, 65);
+
+            setTimeout(() => {
+                clearInterval(scrambleInterval);
+
+                const finalD1 = Math.floor(Math.random() * 6) + 1;
+                const finalD2 = Math.floor(Math.random() * 6) + 1;
+                const sum = finalD1 + finalD2;
+
+                state.die1 = finalD1;
+                state.die2 = finalD2;
+                updateDiceDisplay(finalD1, finalD2);
+
+                const oddKey = state.selectedOdd;
+                const oddCfg = ODDS_CONFIG[oddKey];
+                let won = false;
+                if (oddKey === 'over' && sum > 7) won = true;
+                if (oddKey === 'equal' && sum === 7) won = true;
+                if (oddKey === 'under' && sum < 7) won = true;
+
+                const payout = won ? Math.round(currentStake * oddCfg.multiplier) : 0;
+                if (won) {
+                    state.balance += payout;
+                    state.totalWins++;
+                    state.netProfit += (payout - currentStake);
+                    updateBalanceUI();
+                    setStatusBanner(`Rolled ${sum} — You Won ${formatKHR(payout)}!`, 'win');
+                    showToast(`Rolled ${finalD1} + ${finalD2} = ${sum} • Won ${formatKHR(payout)}!`, 'win');
+                    sfx.playWinChime();
+                } else {
+                    state.netProfit -= currentStake;
+                    setStatusBanner(`Rolled ${sum} — Try Again`, 'lose');
+                    sfx.playLoseThud();
+                }
+
+                state.totalRolls++;
+                state.history.unshift({
+                    d1: finalD1,
+                    d2: finalD2,
+                    sum,
+                    oddLabel: oddCfg.label,
+                    stake: currentStake,
+                    payout,
+                    won
+                });
+                if (state.history.length > 30) state.history.pop();
+
+                state.isRolling = false;
+            }, 540);
+        }
+
+        // --- 7. RENDER HISTORY MODAL ---
+        function renderHistoryModal() {
+            document.getElementById('stat-total-rolls').textContent = state.totalRolls;
+            document.getElementById('stat-total-wins').textContent = state.totalWins;
+
+            const profitEl = document.getElementById('stat-net-profit');
+            const prefix = state.netProfit > 0 ? '+' : '';
+            profitEl.textContent = `${prefix}${formatKHR(state.netProfit)}`;
+            profitEl.className = `text-sm font-black mt-0.5 ${
+                state.netProfit > 0 ? 'text-emerald-400' : state.netProfit < 0 ? 'text-rose-400' : 'text-[#f4df9e]'
+            }`;
+
+            const list = document.getElementById('history-list');
+            if (state.history.length === 0) {
+                list.innerHTML = `<div class="text-center text-slate-400 py-6">No rolls yet. Pick your odds and press Play!</div>`;
+                return;
+            }
+
+            list.innerHTML = state.history.map(item => `
+                <div class="flex items-center justify-between bg-[#151622] border ${item.won ? 'border-emerald-500/40' : 'border-[#2f324a]'} rounded-xl px-3 py-2">
+                    <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 rounded-md bg-[#25283d] text-white font-black text-xs">
+                            ${item.d1} + ${item.d2} = ${item.sum}
+                        </span>
+                        <span class="text-slate-300 font-semibold">${item.oddLabel}</span>
+                    </div>
+                    <div class="text-right font-extrabold ${item.won ? 'text-emerald-400' : 'text-rose-400'}">
+                        ${item.won ? '+' + formatKHR(item.payout) : '-' + formatKHR(item.stake)}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // --- 8. EVENT LISTENERS ---
+        oddsCards.forEach(card => {
+            card.addEventListener('click', () => {
+                if (state.isRolling) return;
+                selectOddOption(card.getAttribute('data-odd'));
+            });
+        });
+
+        document.querySelectorAll('.quick-bet-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (state.isRolling) return;
+                const action = btn.getAttribute('data-adjust');
+                sfx.playClick(620);
+
+                if (action === 'min') {
+                    setStake(MIN_STAKE);
+                } else if (action === 'x2') {
+                    setStake(state.stake * 2);
+                } else if (action === 'half') {
+                    setStake(Math.floor(state.stake / 2));
+                } else if (action === 'max') {
+                    setStake(state.balance);
+                }
+            });
+        });
+
+        stakeInput.addEventListener('change', () => {
+            const val = parseFloat(stakeInput.value);
+            if (isNaN(val) || val < MIN_STAKE) {
+                setStake(MIN_STAKE);
+            } else {
+                setStake(val);
+            }
+        });
+
+        document.getElementById('btn-reset-balance').addEventListener('click', () => {
+            state.balance = INITIAL_BALANCE;
+            updateBalanceUI();
+            sfx.playClick(700);
+            showToast('Balance reset to 50,000 KHR', 'info');
+        });
+
+        document.getElementById('btn-roll').addEventListener('click', () => executeRoll(false));
+        document.getElementById('btn-repeat').addEventListener('click', () => executeRoll(true));
+
+        document.getElementById('btn-sound').addEventListener('click', () => {
+            const isOn = sfx.toggle();
+            document.getElementById('icon-sound-on').classList.toggle('hidden', !isOn);
+            document.getElementById('icon-sound-off').classList.toggle('hidden', isOn);
+        });
+
+        const modalHelp = document.getElementById('modal-help');
+        const modalHistory = document.getElementById('modal-history');
+
+        document.getElementById('btn-help').addEventListener('click', () => {
+            sfx.playClick(600);
+            modalHelp.classList.remove('hidden');
+            modalHelp.classList.add('flex');
+        });
+        ['close-help', 'ack-help'].forEach(id => {
+            document.getElementById(id).addEventListener('click', () => {
+                modalHelp.classList.add('hidden');
+                modalHelp.classList.remove('flex');
+            });
+        });
+
+        document.getElementById('btn-history').addEventListener('click', () => {
+            sfx.playClick(600);
+            renderHistoryModal();
+            modalHistory.classList.remove('hidden');
+            modalHistory.classList.add('flex');
+        });
+        ['close-history', 'ack-history'].forEach(id => {
+            document.getElementById(id).addEventListener('click', () => {
+                modalHistory.classList.add('hidden');
+                modalHistory.classList.remove('flex');
+            });
+        });
+
+        [modalHelp, modalHistory].forEach(modal => {
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    modal.classList.add('hidden');
+                    modal.classList.remove('flex');
+                }
+            });
+        });
+
+        // --- 9. IMMEDIATE INITIALIZATION (Ensures dice are never blank on load) ---
+        function initGame() {
+            updateDiceDisplay(state.die1, state.die2);
+            updateBalanceUI();
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initGame);
+        } else {
+            initGame();
+        }
+    </script>
+</body>
+</html></selection-tag>
